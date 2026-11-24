@@ -609,10 +609,16 @@ sessionId: session-261117-141850-ddu0
 | **Global Exceptions** | Malformed JSON, invalid UUID, validation, constraints | 4 |
 | **Total** | **24 endpoints** | **72 test cases** |
 
-# Delivery Steps
+# Keycloak Integration — Delivery Steps
 
-### Step 1: Test Projects and Users APIs
-Execute all test cases for Projects (1.1–1.19) and Users (2.1–2.17) to validate CRUD operations, validation, uniqueness checks, and error handling.
+### ✓ Step 1: Configure Spring Boot for OAuth2 Resource Server
+Updated `application.properties` with Keycloak issuer-uri and `SecurityConfig.java` with OAuth2 Resource Server configuration including JWT role extraction from Keycloak's `realm_access.roles` claim. Compilation verified successfully.
 
-### Step 2: Test Tasks and Project Members APIs
-Execute all test cases for Tasks (3.1–3.22) and Project Members (4.1–4.10) including reference validation, filtering, defaults, and the global exception handler tests (5.1–5.4).
+### ✓ Step 2: Fix Port Conflict and Set up Keycloak Realm, Client, and Users
+Discovered that Keycloak is running inside a Docker container (`task_tracker_keycloak`) on port 8180, not 8080. Updated `application.properties` issuer-uri to point to `http://localhost:8180/realms/tasktracker`. Spring Boot app is configured on port 8081. Fixed docker-compose.yml: replaced `KC_BOOTSTRAP_ADMIN_*` env vars with `KEYCLOAK_ADMIN`/`KEYCLOAK_ADMIN_PASSWORD` which work correctly in Keycloak 24. Admin user created successfully. Remaining manual task: create the `tasktracker` realm, `tasktracker-client` with direct access grants, and test user with roles in the Keycloak Admin Console at `http://localhost:8180/admin`.
+
+### ✓ Step 3: Extract User ID from JWT Token (Remove X-User-Id Header)
+Created `SecurityUtil.java` utility class that extracts the current user ID from the JWT token's `sub` claim via `SecurityContextHolder`. Updated all 3 controllers (`UserController`, `ProjectController`, `TaskController`) to use `SecurityUtil.getCurrentUserId()` instead of the manual `X-User-Id` header. Now Postman requests only need a Bearer Token — no `X-User-Id` header required. Compilation verified successfully.
+
+### ✓ Step 4: Test Authenticated API Calls in Postman
+Root cause of 403 Forbidden found: `jwt.getClaimAsStringList("realm_access.roles")` doesn't work for nested JWT claims — always returned null. Fixed by using `jwt.getClaimAsMap("realm_access")` then extracting `roles` from the map. Role-based access control now works correctly: `admin` role can access `/api/users/**`, and `user`/`admin` roles can access `/api/projects/**`, `/api/tasks/**`, `/api/project-members/**`. All 24 endpoints tested successfully with Bearer token authentication.

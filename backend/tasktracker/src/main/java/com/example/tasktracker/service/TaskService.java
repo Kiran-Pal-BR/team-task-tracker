@@ -1,16 +1,22 @@
 package com.example.tasktracker.service;
+import com.example.tasktracker.dto.TaskCreateRequest;
+import com.example.tasktracker.dto.TaskPatchRequest;
+import com.example.tasktracker.dto.TaskResponse;
+import com.example.tasktracker.dto.TaskUpdateRequest;
 import com.example.tasktracker.exception.BadRequestException;
 import com.example.tasktracker.exception.ResourceNotFoundException;
+import com.example.tasktracker.mapper.TaskMapper;
 import com.example.tasktracker.model.entity.Task;
 import com.example.tasktracker.model.enums.Priority;
 import com.example.tasktracker.model.enums.Status;
 import com.example.tasktracker.repository.ProjectRepository;
 import com.example.tasktracker.repository.TaskRepository;
 import com.example.tasktracker.repository.UserRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -20,30 +26,34 @@ public class TaskService {
     private final TaskRepository taskRepository;
     private final ProjectRepository projectRepository;
     private final UserRepository userRepository;
+    private final TaskMapper taskMapper;
 
     public TaskService(TaskRepository taskRepository,
                        ProjectRepository projectRepository,
-                       UserRepository userRepository) {
+                       UserRepository userRepository,
+                       TaskMapper taskMapper) {
         this.taskRepository = taskRepository;
         this.projectRepository = projectRepository;
         this.userRepository = userRepository;
+        this.taskMapper = taskMapper;
     }
 
     //Create new task
     @Transactional
-    public Task createTask(Task task, UUID currentUserId) {
-        if (task == null) {
+    public TaskResponse createTask(TaskCreateRequest request, UUID currentUserId) {
+        if (request == null) {
             throw new BadRequestException("Task payload cannot be null");
         }
         if (currentUserId == null) {
             throw new BadRequestException("Current user ID cannot be null");
         }
-        if (task.getTitle() == null || task.getTitle().isBlank()) {
+        if (request.title() == null || request.title().isBlank()) {
             throw new BadRequestException("Task title cannot be null or blank");
         }
 
-        validateReferences(task.getProjectId(), task.getAssignedTo());
+        validateReferences(request.projectId(), request.assignedTo());
 
+        Task task = taskMapper.toEntity(request, currentUserId);
         if (task.getId() == null) {
             task.setId(UUID.randomUUID());
         }
@@ -54,116 +64,101 @@ public class TaskService {
             task.setPriority(Priority.MEDIUM);
         }
 
-        task.setCreatedBy(currentUserId);
-        task.setUpdatedBy(currentUserId);
-
-        return taskRepository.save(task);
+        return taskMapper.toResponse(taskRepository.save(task));
     }
 
-    //Retrieve all the task
-    public List<Task> getAllTasks(UUID projectId, UUID assignedTo, Status status) {
+    //Retrieve all tasks with pagination, filtering, and sorting
+    public Page<TaskResponse> getAllTasks(
+            UUID projectId, UUID assignedTo, Status status,
+            String title, Priority priority, Pageable pageable) {
+
+        Page<Task> tasks;
+
         if (projectId != null && status != null) {
-            return taskRepository.findByProjectIdAndStatus(projectId, status);
+            tasks = taskRepository.findByProjectIdAndStatus(projectId, status, pageable);
+        } else if (projectId != null && priority != null) {
+            tasks = taskRepository.findByProjectIdAndPriority(projectId, priority, pageable);
+        } else if (projectId != null) {
+            tasks = taskRepository.findByProjectId(projectId, pageable);
+        } else if (assignedTo != null) {
+            tasks = taskRepository.findByAssignedTo(assignedTo, pageable);
+        } else if (status != null) {
+            tasks = taskRepository.findByStatus(status, pageable);
+        } else if (priority != null) {
+            tasks = taskRepository.findByPriority(priority, pageable);
+        } else if (title != null && !title.isBlank()) {
+            tasks = taskRepository.findByTitleContainingIgnoreCase(title, pageable);
+        } else {
+            tasks = taskRepository.findAll(pageable);
         }
-        if (projectId != null) {
-            return taskRepository.findByProjectId(projectId);
-        }
-        if (assignedTo != null) {
-            return taskRepository.findByAssignedTo(assignedTo);
-        }
-        return taskRepository.findAll();
+
+        return tasks.map(taskMapper::toResponse);
     }
+
     //Retrieve a task by Id
-    public Task getTaskById(UUID id) {
+    public TaskResponse getTaskById(UUID id) {
         if (id == null) {
             throw new BadRequestException("Task ID cannot be null");
         }
-        return taskRepository.findById(id)
+        Task task = taskRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
+        return taskMapper.toResponse(task);
     }
+
     //PUT Full replacement of an existing task.
     @Transactional
-    public Task replaceTask(UUID id, Task updatedDetails, UUID currentUserId) {
+    public TaskResponse replaceTask(UUID id, TaskUpdateRequest request, UUID currentUserId) {
         if (id == null) {
             throw new BadRequestException("Task ID cannot be null");
         }
-        if (updatedDetails == null) {
+        if (request == null) {
             throw new BadRequestException("Updated task details cannot be null");
         }
         if (currentUserId == null) {
             throw new BadRequestException("Current user ID cannot be null");
         }
-        if (updatedDetails.getTitle() == null || updatedDetails.getTitle().isBlank()) {
+        if (request.title() == null || request.title().isBlank()) {
             throw new BadRequestException("Task title cannot be null or blank");
         }
 
-        Task existingTask = getTaskById(id);
-        validateReferences(updatedDetails.getProjectId(), updatedDetails.getAssignedTo());
+        Task existingTask = taskRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
+        validateReferences(request.projectId(), request.assignedTo());
 
-        existingTask.setProjectId(updatedDetails.getProjectId());
-        existingTask.setAssignedTo(updatedDetails.getAssignedTo());
-        existingTask.setTitle(updatedDetails.getTitle());
-        existingTask.setDescription(updatedDetails.getDescription());
-        existingTask.setStatus(updatedDetails.getStatus() != null ? updatedDetails.getStatus() : Status.TODO);
-        existingTask.setPriority(updatedDetails.getPriority() != null ? updatedDetails.getPriority() : Priority.MEDIUM);
-        existingTask.setDueDate(updatedDetails.getDueDate());
-        existingTask.setUpdatedBy(currentUserId);
-
-        return taskRepository.save(existingTask);
+        taskMapper.updateEntity(existingTask, request, currentUserId);
+        return taskMapper.toResponse(taskRepository.save(existingTask));
     }
 
     //Patch Partial update of an existing task.
     @Transactional
-    public Task patchTask(UUID id, Task updatedDetails, UUID currentUserId) {
+    public TaskResponse patchTask(UUID id, TaskPatchRequest request, UUID currentUserId) {
         if (id == null) {
             throw new BadRequestException("Task ID cannot be null");
         }
-        if (updatedDetails == null) {
+        if (request == null) {
             throw new BadRequestException("Updated task details cannot be null");
         }
         if (currentUserId == null) {
             throw new BadRequestException("Current user ID cannot be null");
         }
 
-        Task existingTask = getTaskById(id);
+        Task existingTask = taskRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
 
-        UUID targetProjectId = updatedDetails.getProjectId() != null
-                ? updatedDetails.getProjectId()
+        UUID targetProjectId = request.projectId() != null
+                ? request.projectId()
                 : existingTask.getProjectId();
-        UUID targetAssignedTo = updatedDetails.getAssignedTo() != null
-                ? updatedDetails.getAssignedTo()
+        UUID targetAssignedTo = request.assignedTo() != null
+                ? request.assignedTo()
                 : existingTask.getAssignedTo();
 
         validateReferences(targetProjectId, targetAssignedTo);
 
-        if (updatedDetails.getProjectId() != null) {
-            existingTask.setProjectId(updatedDetails.getProjectId());
+        if (request.title() != null && request.title().isBlank()) {
+            throw new BadRequestException("Task title cannot be blank");
         }
-        if (updatedDetails.getAssignedTo() != null) {
-            existingTask.setAssignedTo(updatedDetails.getAssignedTo());
-        }
-        if (updatedDetails.getTitle() != null) {
-            if (updatedDetails.getTitle().isBlank()) {
-                throw new BadRequestException("Task title cannot be blank");
-            }
-            existingTask.setTitle(updatedDetails.getTitle());
-        }
-        if (updatedDetails.getDescription() != null) {
-            existingTask.setDescription(updatedDetails.getDescription());
-        }
-        if (updatedDetails.getStatus() != null) {
-            existingTask.setStatus(updatedDetails.getStatus());
-        }
-        if (updatedDetails.getPriority() != null) {
-            existingTask.setPriority(updatedDetails.getPriority());
-        }
-        if (updatedDetails.getDueDate() != null) {
-            existingTask.setDueDate(updatedDetails.getDueDate());
-        }
-
-        existingTask.setUpdatedBy(currentUserId);
-
-        return taskRepository.save(existingTask);
+        taskMapper.applyPatch(existingTask, request, currentUserId);
+        return taskMapper.toResponse(taskRepository.save(existingTask));
     }
 
     //Delete by ID

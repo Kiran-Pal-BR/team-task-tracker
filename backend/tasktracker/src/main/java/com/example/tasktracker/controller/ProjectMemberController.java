@@ -1,7 +1,9 @@
 package com.example.tasktracker.controller;
+import com.example.tasktracker.dto.ProjectMemberRequest;
+import com.example.tasktracker.dto.ProjectMemberResponse;
 import com.example.tasktracker.exception.BadRequestException;
-import com.example.tasktracker.model.entity.ProjectMember;
 import com.example.tasktracker.service.ProjectMemberService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,15 +22,14 @@ public class ProjectMemberController {
 
     //Add a user to a project
     @PostMapping
-    public ResponseEntity<ProjectMember> addMember(@RequestParam UUID projectId,
-                                                   @RequestParam UUID userId) {
-        ProjectMember created = projectMemberService.addMember(projectId, userId);
+    public ResponseEntity<ProjectMemberResponse> addMember(@Valid @RequestBody ProjectMemberRequest request) {
+        ProjectMemberResponse created = projectMemberService.addMember(request);
         return new ResponseEntity<>(created, HttpStatus.CREATED);
     }
 
     //Get List members by projectId or projects by userId
     @GetMapping
-    public ResponseEntity<List<ProjectMember>> getMemberships(
+    public ResponseEntity<List<ProjectMemberResponse>> getMemberships(
             @RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) UUID userId) {
         if (projectId != null) {

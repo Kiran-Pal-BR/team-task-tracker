@@ -1,13 +1,17 @@
 package com.example.tasktracker.controller;
+import com.example.tasktracker.dto.ProjectPatchRequest;
+import com.example.tasktracker.dto.ProjectRequest;
+import com.example.tasktracker.dto.ProjectResponse;
 import com.example.tasktracker.exception.BadRequestException;
-import com.example.tasktracker.model.entity.Project;
 import com.example.tasktracker.service.ProjectService;
+import com.example.tasktracker.util.SecurityUtil;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -21,50 +25,50 @@ public class ProjectController {
 
     //Post (Create new Project)
     @PostMapping
-    public ResponseEntity<Project> createProject(@Valid @RequestBody Project project,
-                                                 @RequestHeader(value = "X-User-Id", required = false) UUID currentUserId) {
+    public ResponseEntity<ProjectResponse> createProject(@Valid @RequestBody ProjectRequest request) {
+        UUID currentUserId = SecurityUtil.getCurrentUserId();
         if (currentUserId == null) {
-            throw new BadRequestException("Missing mandatory 'X-User-Id' header");
+            throw new BadRequestException("Unable to determine current user from JWT token");
         }
-        Project createdProject = projectService.createProject(project, currentUserId);
+        ProjectResponse createdProject = projectService.createProject(request, currentUserId);
         return new ResponseEntity<>(createdProject, HttpStatus.CREATED);
     }
 
-    //Get (Retrieve all projects
+    //Get (Retrieve all projects with pagination, filtering, and sorting)
     @GetMapping
-    public ResponseEntity<List<Project>> getAllProjects(@RequestParam(required = false) String name) {
-        if (name != null && !name.isBlank()) {
-            return ResponseEntity.ok(projectService.searchProjectsByName(name));
-        }
-        return ResponseEntity.ok(projectService.getAllProjects());
+    public ResponseEntity<Page<ProjectResponse>> getAllProjects(
+            @RequestParam(required = false) String name,
+            Pageable pageable) {
+        Page<ProjectResponse> projects = projectService.getAllProjects(name, pageable);
+        return ResponseEntity.ok(projects);
     }
 
     //Get(Retrieve a single project by its ID)
     @GetMapping("/{id}")
-    public ResponseEntity<Project> getProjectById(@PathVariable UUID id) {
+    public ResponseEntity<ProjectResponse> getProjectById(@PathVariable UUID id) {
         return ResponseEntity.ok(projectService.getProjectById(id));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Project> replaceProject(@PathVariable UUID id,
-                                                  @Valid @RequestBody Project projectDetails,
-                                                  @RequestHeader(value = "X-User-Id", required = false) UUID currentUserId) {
+    public ResponseEntity<ProjectResponse> replaceProject(@PathVariable UUID id,
+                                                  @Valid @RequestBody ProjectRequest request) {
+        UUID currentUserId = SecurityUtil.getCurrentUserId();
         if (currentUserId == null) {
-            throw new BadRequestException("Missing mandatory 'X-User-Id' header");
+            throw new BadRequestException("Unable to determine current user from JWT token");
         }
-        Project replacedProject = projectService.replaceProject(id, projectDetails, currentUserId);
+        ProjectResponse replacedProject = projectService.replaceProject(id, request, currentUserId);
         return ResponseEntity.ok(replacedProject);
     }
 
     //Patch(Partial update of an existing project)
     @PatchMapping("/{id}")
-    public ResponseEntity<Project> patchProject(@PathVariable UUID id,
-                                                @RequestBody Project projectDetails,
-                                                @RequestHeader(value = "X-User-Id", required = false) UUID currentUserId) {
+    public ResponseEntity<ProjectResponse> patchProject(@PathVariable UUID id,
+                                                @RequestBody ProjectPatchRequest request) {
+        UUID currentUserId = SecurityUtil.getCurrentUserId();
         if (currentUserId == null) {
-            throw new BadRequestException("Missing mandatory 'X-User-Id' header");
+            throw new BadRequestException("Unable to determine current user from JWT token");
         }
-        Project patchedProject = projectService.patchProject(id, projectDetails, currentUserId);
+        ProjectResponse patchedProject = projectService.patchProject(id, request, currentUserId);
         return ResponseEntity.ok(patchedProject);
     }
     //Delete Project by id

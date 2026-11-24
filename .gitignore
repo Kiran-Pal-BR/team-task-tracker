@@ -10,3 +10,8 @@ Dockerfile.bak
 *~
 .DS_Store
 docker-compose.override.yml
+
+# Frontend
+frontend/*/node_modules/
+frontend/*/dist/
+frontend/*/.output/
