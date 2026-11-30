@@ -1,8 +1,13 @@
 import axios from 'axios';
+import type { InternalAxiosRequestConfig } from 'axios';
 import { getToken, refreshToken } from '../services/authService';
 
+interface RetryConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean;
+}
+
 const httpClient = axios.create({
-  baseURL: 'http://localhost:8081/api',
+  baseURL: '/api',
   headers: {
     'Content-Type': 'application/json'
   }
@@ -10,7 +15,7 @@ const httpClient = axios.create({
 
 // Request interceptor — add Bearer token
 httpClient.interceptors.request.use(
-  (config) => {
+  (config: InternalAxiosRequestConfig) => {
     const token = getToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -26,8 +31,8 @@ httpClient.interceptors.request.use(
 httpClient.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const originalRequest = error.config;
-    
+    const originalRequest = error.config as RetryConfig;
+
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
       try {
@@ -40,7 +45,7 @@ httpClient.interceptors.response.use(
         return Promise.reject(refreshError);
       }
     }
-    
+
     return Promise.reject(error);
   }
 );

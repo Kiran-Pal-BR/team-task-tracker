@@ -140,6 +140,7 @@ public class UserService {
     }
 
     //Delete user by UUID
+    @Transactional
     public void deleteUser(UUID id) {
         if (id == null) {
             throw new BadRequestException("User Id cannot be null for deletion");

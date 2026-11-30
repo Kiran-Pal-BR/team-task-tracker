@@ -1,0 +1,112 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Task Tracker API",
+    "description": "REST endpoints for projects, tasks, users, and project memberships. These operations are secured by the backend; authorize with a Keycloak access token.",
+    "version": "1.0.0"
+  },
+  "servers": [{ "url": "/api", "description": "Current application origin" }],
+  "security": [{ "bearerAuth": [] }],
+  "tags": [
+    { "name": "Projects" },
+    { "name": "Tasks" },
+    { "name": "Users" },
+    { "name": "Project members" }
+  ],
+  "paths": {
+    "/projects": {
+      "get": {
+        "tags": ["Projects"], "summary": "List projects", "description": "Returns a page of projects visible to the current user.",
+        "parameters": [
+          { "$ref": "#/components/parameters/page" }, { "$ref": "#/components/parameters/size" }, { "$ref": "#/components/parameters/sort" },
+          { "name": "name", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "Project page", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProjectPage" } } } } }
+      },
+      "post": {
+        "tags": ["Projects"], "summary": "Create a project", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProjectRequest" } } } },
+        "responses": { "201": { "description": "Project created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Project" } } } }, "400": { "$ref": "#/components/responses/BadRequest" } }
+      }
+    },
+    "/projects/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/id" }],
+      "get": { "tags": ["Projects"], "summary": "Get a project", "responses": { "200": { "description": "Project", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Project" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } },
+      "put": { "tags": ["Projects"], "summary": "Replace a project", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProjectRequest" } } } }, "responses": { "200": { "description": "Updated project", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Project" } } } } } },
+      "patch": { "tags": ["Projects"], "summary": "Partially update a project", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProjectPatchRequest" } } } }, "responses": { "200": { "description": "Updated project", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Project" } } } } } },
+      "delete": { "tags": ["Projects"], "summary": "Delete a project", "responses": { "204": { "description": "Project deleted" }, "404": { "$ref": "#/components/responses/NotFound" } } }
+    },
+    "/tasks": {
+      "get": {
+        "tags": ["Tasks"], "summary": "List tasks",
+        "parameters": [
+          { "$ref": "#/components/parameters/page" }, { "$ref": "#/components/parameters/size" }, { "$ref": "#/components/parameters/sort" },
+          { "name": "projectId", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "assignedTo", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "status", "in": "query", "schema": { "$ref": "#/components/schemas/TaskStatus" } },
+          { "name": "title", "in": "query", "schema": { "type": "string" } },
+          { "name": "priority", "in": "query", "schema": { "$ref": "#/components/schemas/TaskPriority" } }
+        ],
+        "responses": { "200": { "description": "Task page", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskPage" } } } } }
+      },
+      "post": { "tags": ["Tasks"], "summary": "Create a task", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskCreateRequest" } } } }, "responses": { "201": { "description": "Task created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } }, "400": { "$ref": "#/components/responses/BadRequest" } } }
+    },
+    "/tasks/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/id" }],
+      "get": { "tags": ["Tasks"], "summary": "Get a task", "responses": { "200": { "description": "Task", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } },
+      "put": { "tags": ["Tasks"], "summary": "Replace a task", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskUpdateRequest" } } } }, "responses": { "200": { "description": "Updated task", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } } } },
+      "patch": { "tags": ["Tasks"], "summary": "Partially update a task", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskPatchRequest" } } } }, "responses": { "200": { "description": "Updated task", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } } } },
+      "delete": { "tags": ["Tasks"], "summary": "Delete a task", "responses": { "204": { "description": "Task deleted" }, "404": { "$ref": "#/components/responses/NotFound" } } }
+    },
+    "/users": {
+      "get": { "tags": ["Users"], "summary": "List users", "parameters": [{ "$ref": "#/components/parameters/page" }, { "$ref": "#/components/parameters/size" }, { "$ref": "#/components/parameters/sort" }, { "name": "username", "in": "query", "schema": { "type": "string" } }, { "name": "email", "in": "query", "schema": { "type": "string" } }], "responses": { "200": { "description": "User page", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UserPage" } } } } } },
+      "post": { "tags": ["Users"], "summary": "Create a user", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UserRequest" } } } }, "responses": { "201": { "description": "User created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/User" } } } } } }
+    },
+    "/users/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/id" }],
+      "get": { "tags": ["Users"], "summary": "Get a user", "responses": { "200": { "description": "User", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/User" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } },
+      "put": { "tags": ["Users"], "summary": "Replace a user", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UserRequest" } } } }, "responses": { "200": { "description": "Updated user", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/User" } } } } } },
+      "patch": { "tags": ["Users"], "summary": "Partially update a user", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UserPatchRequest" } } } }, "responses": { "200": { "description": "Updated user", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/User" } } } } } },
+      "delete": { "tags": ["Users"], "summary": "Delete a user", "responses": { "204": { "description": "User deleted" }, "404": { "$ref": "#/components/responses/NotFound" } } }
+    },
+    "/project-members": {
+      "get": { "tags": ["Project members"], "summary": "List project memberships", "description": "Provide either projectId or userId.", "parameters": [{ "name": "projectId", "in": "query", "schema": { "type": "string", "format": "uuid" } }, { "name": "userId", "in": "query", "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Memberships", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ProjectMember" } } } } }, "400": { "$ref": "#/components/responses/BadRequest" } } },
+      "post": { "tags": ["Project members"], "summary": "Add a project member", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProjectMemberRequest" } } } }, "responses": { "201": { "description": "Membership created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProjectMember" } } } } } },
+      "delete": { "tags": ["Project members"], "summary": "Remove a project member", "parameters": [{ "name": "projectId", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } }, { "name": "userId", "in": "query", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "204": { "description": "Membership removed" } } }
+    }
+  },
+  "components": {
+    "securitySchemes": { "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT", "description": "Paste the Keycloak access token without the 'Bearer ' prefix." } },
+    "parameters": {
+      "id": { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "page": { "name": "page", "in": "query", "description": "Zero-based page index.", "schema": { "type": "integer", "default": 0, "minimum": 0 } },
+      "size": { "name": "size", "in": "query", "description": "Number of results per page.", "schema": { "type": "integer", "default": 20, "minimum": 1 } },
+      "sort": { "name": "sort", "in": "query", "description": "Sort field and direction, for example createdAt,desc.", "schema": { "type": "array", "items": { "type": "string" } }, "style": "form", "explode": true }
+    },
+    "responses": {
+      "BadRequest": { "description": "Invalid request" },
+      "NotFound": { "description": "Resource not found" }
+    },
+    "schemas": {
+      "TaskStatus": { "type": "string", "enum": ["TODO", "IN_PROGRESS", "COMPLETED"] },
+      "TaskPriority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "URGENT"] },
+      "Project": { "type": "object", "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" }, "description": { "type": "string", "nullable": true }, "createdBy": { "type": "string", "format": "uuid", "nullable": true }, "updatedBy": { "type": "string", "format": "uuid", "nullable": true }, "createdAt": { "type": "string", "format": "date-time" }, "updatedAt": { "type": "string", "format": "date-time" } } },
+      "ProjectRequest": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "maxLength": 100 }, "description": { "type": "string", "maxLength": 1000, "nullable": true } } },
+      "ProjectPatchRequest": { "type": "object", "properties": { "name": { "type": "string", "maxLength": 100 }, "description": { "type": "string", "maxLength": 1000, "nullable": true } } },
+      "Task": { "type": "object", "properties": { "id": { "type": "string", "format": "uuid" }, "projectId": { "type": "string", "format": "uuid" }, "assignedTo": { "type": "string", "format": "uuid", "nullable": true }, "title": { "type": "string" }, "description": { "type": "string", "nullable": true }, "status": { "$ref": "#/components/schemas/TaskStatus" }, "priority": { "$ref": "#/components/schemas/TaskPriority" }, "dueDate": { "type": "string", "format": "date-time", "nullable": true }, "createdBy": { "type": "string", "format": "uuid" }, "updatedBy": { "type": "string", "format": "uuid", "nullable": true }, "createdAt": { "type": "string", "format": "date-time" }, "updatedAt": { "type": "string", "format": "date-time" } } },
+      "TaskCreateRequest": { "type": "object", "required": ["projectId", "title"], "properties": { "projectId": { "type": "string", "format": "uuid" }, "assignedTo": { "type": "string", "format": "uuid", "nullable": true }, "title": { "type": "string", "maxLength": 100 }, "description": { "type": "string", "maxLength": 2000, "nullable": true }, "status": { "$ref": "#/components/schemas/TaskStatus" }, "priority": { "$ref": "#/components/schemas/TaskPriority" }, "dueDate": { "type": "string", "format": "date-time", "nullable": true } } },
+      "TaskUpdateRequest": { "type": "object", "required": ["projectId", "title"], "properties": { "projectId": { "type": "string", "format": "uuid" }, "assignedTo": { "type": "string", "format": "uuid", "nullable": true }, "title": { "type": "string", "maxLength": 100 }, "description": { "type": "string", "maxLength": 2000, "nullable": true }, "status": { "$ref": "#/components/schemas/TaskStatus" }, "priority": { "$ref": "#/components/schemas/TaskPriority" }, "dueDate": { "type": "string", "format": "date-time", "nullable": true } } },
+      "TaskPatchRequest": { "type": "object", "properties": { "projectId": { "type": "string", "format": "uuid" }, "assignedTo": { "type": "string", "format": "uuid", "nullable": true }, "title": { "type": "string", "maxLength": 150 }, "description": { "type": "string", "maxLength": 2000, "nullable": true }, "status": { "$ref": "#/components/schemas/TaskStatus" }, "priority": { "$ref": "#/components/schemas/TaskPriority" }, "dueDate": { "type": "string", "format": "date-time", "nullable": true } } },
+      "User": { "type": "object", "properties": { "id": { "type": "string", "format": "uuid" }, "username": { "type": "string" }, "email": { "type": "string", "format": "email" }, "keycloakId": { "type": "string" }, "createdBy": { "type": "string", "format": "uuid" }, "updatedBy": { "type": "string", "format": "uuid", "nullable": true }, "createdAt": { "type": "string", "format": "date-time" }, "updatedAt": { "type": "string", "format": "date-time" } } },
+      "UserRequest": { "type": "object", "required": ["username", "email", "keycloakId"], "properties": { "username": { "type": "string", "minLength": 3, "maxLength": 40 }, "email": { "type": "string", "format": "email", "maxLength": 100 }, "keycloakId": { "type": "string", "maxLength": 100 } } },
+      "UserPatchRequest": { "type": "object", "properties": { "username": { "type": "string", "minLength": 3, "maxLength": 40 }, "email": { "type": "string", "format": "email", "maxLength": 100 }, "keycloakId": { "type": "string", "maxLength": 100 } } },
+      "ProjectMember": { "type": "object", "properties": { "projectId": { "type": "string", "format": "uuid" }, "userId": { "type": "string", "format": "uuid" }, "joinedAt": { "type": "string", "format": "date-time" } } },
+      "ProjectMemberRequest": { "type": "object", "required": ["projectId", "userId"], "properties": { "projectId": { "type": "string", "format": "uuid" }, "userId": { "type": "string", "format": "uuid" } } },
+      "ProjectPage": { "$ref": "#/components/schemas/PageProject" },
+      "TaskPage": { "$ref": "#/components/schemas/PageTask" },
+      "UserPage": { "$ref": "#/components/schemas/PageUser" },
+      "PageProject": { "type": "object", "properties": { "content": { "type": "array", "items": { "$ref": "#/components/schemas/Project" } }, "number": { "type": "integer" }, "size": { "type": "integer" }, "totalElements": { "type": "integer" }, "totalPages": { "type": "integer" } } },
+      "PageTask": { "type": "object", "properties": { "content": { "type": "array", "items": { "$ref": "#/components/schemas/Task" } }, "number": { "type": "integer" }, "size": { "type": "integer" }, "totalElements": { "type": "integer" }, "totalPages": { "type": "integer" } } },
+      "PageUser": { "type": "object", "properties": { "content": { "type": "array", "items": { "$ref": "#/components/schemas/User" } }, "number": { "type": "integer" }, "size": { "type": "integer" }, "totalElements": { "type": "integer" }, "totalPages": { "type": "integer" } } }
+    }
+  }
+}

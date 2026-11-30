@@ -109,6 +109,15 @@ public class ProjectService {
         return projects.map(projectMapper::toResponse);
     }
 
+    public Page<ProjectResponse> getAllProjects(String name, Pageable pageable,
+                                                UUID userId, UUID keycloakId, boolean canViewAll) {
+        if (canViewAll) {
+            return getAllProjects(name, pageable);
+        }
+        return projectRepository.findVisibleToUser(userId, keycloakId, name, pageable)
+                .map(projectMapper::toResponse);
+    }
+
 
      // Retrieve a project by ID.
 
@@ -119,6 +128,13 @@ public class ProjectService {
         Project project = projectRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Project not found with id: " + id));
         return projectMapper.toResponse(project);
+    }
+
+    public ProjectResponse getProjectById(UUID id, UUID userId, UUID keycloakId, boolean canViewAll) {
+        if (!canViewAll && !projectRepository.existsVisibleToUser(id, userId, keycloakId)) {
+            throw new ResourceNotFoundException("Project not found with id: " + id);
+        }
+        return getProjectById(id);
     }
 
 

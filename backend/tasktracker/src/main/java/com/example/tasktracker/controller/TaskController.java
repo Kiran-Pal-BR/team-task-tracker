@@ -8,6 +8,8 @@ import com.example.tasktracker.exception.BadRequestException;
 import com.example.tasktracker.model.enums.Priority;
 import com.example.tasktracker.model.enums.Status;
 import com.example.tasktracker.service.TaskService;
+import com.example.tasktracker.service.ProjectService;
+import com.example.tasktracker.service.UserScopeService;
 import com.example.tasktracker.util.SecurityUtil;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -23,9 +25,13 @@ import java.util.UUID;
 public class TaskController {
 
     private final TaskService taskService;
+    private final ProjectService projectService;
+    private final UserScopeService userScopeService;
 
-    public TaskController(TaskService taskService) {
+    public TaskController(TaskService taskService, ProjectService projectService, UserScopeService userScopeService) {
         this.taskService = taskService;
+        this.projectService = projectService;
+        this.userScopeService = userScopeService;
     }
 
 
@@ -37,6 +43,7 @@ public class TaskController {
         if (currentUserId == null) {
             throw new BadRequestException("Unable to determine current user from JWT token");
         }
+        ensureProjectVisible(request.projectId(), currentUserId);
         TaskResponse createdTask = taskService.createTask(request, currentUserId);
         return new ResponseEntity<>(createdTask, HttpStatus.CREATED);
     }
@@ -53,7 +60,8 @@ public class TaskController {
             @RequestParam(required = false) Priority priority,
             Pageable pageable) {
         Page<TaskResponse> tasks = taskService.getAllTasks(
-            projectId, assignedTo, status, title, priority, pageable);
+            projectId, assignedTo, status, title, priority, pageable,
+            userScopeService.currentUserId(), SecurityUtil.getCurrentUserId(), userScopeService.canViewAllData());
         return ResponseEntity.ok(tasks);
     }
 
@@ -62,7 +70,8 @@ public class TaskController {
 
     @GetMapping("/{id}")
     public ResponseEntity<TaskResponse> getTaskById(@PathVariable UUID id) {
-        return ResponseEntity.ok(taskService.getTaskById(id));
+        return ResponseEntity.ok(taskService.getTaskById(id, userScopeService.currentUserId(),
+                SecurityUtil.getCurrentUserId(), userScopeService.canViewAllData()));
     }
 
      // Put: Full replacement of an existing task
@@ -74,6 +83,9 @@ public class TaskController {
         if (currentUserId == null) {
             throw new BadRequestException("Unable to determine current user from JWT token");
         }
+        taskService.getTaskById(id, userScopeService.currentUserId(), currentUserId,
+                userScopeService.canViewAllData());
+        ensureProjectVisible(request.projectId(), currentUserId);
         TaskResponse replacedTask = taskService.replaceTask(id, request, currentUserId);
         return ResponseEntity.ok(replacedTask);
     }
@@ -88,6 +100,9 @@ public class TaskController {
         if (currentUserId == null) {
             throw new BadRequestException("Unable to determine current user from JWT token");
         }
+        TaskResponse currentTask = taskService.getTaskById(id, userScopeService.currentUserId(), currentUserId,
+                userScopeService.canViewAllData());
+        ensureProjectVisible(request.projectId() != null ? request.projectId() : currentTask.projectId(), currentUserId);
         TaskResponse patchedTask = taskService.patchTask(id, request, currentUserId);
         return ResponseEntity.ok(patchedTask);
     }
@@ -97,7 +112,14 @@ public class TaskController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteTask(@PathVariable UUID id) {
+        taskService.getTaskById(id, userScopeService.currentUserId(), SecurityUtil.getCurrentUserId(),
+                userScopeService.canViewAllData());
         taskService.deleteTask(id);
         return ResponseEntity.noContent().build();
+    }
+
+    private void ensureProjectVisible(UUID projectId, UUID keycloakId) {
+        projectService.getProjectById(projectId, userScopeService.currentUserId(), keycloakId,
+                userScopeService.canViewAllData());
     }
 }

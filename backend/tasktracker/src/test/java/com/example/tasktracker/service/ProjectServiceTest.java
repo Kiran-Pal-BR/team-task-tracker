@@ -124,7 +124,44 @@ class ProjectServiceTest {
         ProjectResponse response = projectService.patchProject(projectId, patchRequest, actorId);
 
         assertThat(response).isNotNull();
+        assertThat(response.name()).isEqualTo("Patched");
+        assertThat(response.description()).isEqualTo("Description");
         verify(projectRepository).save(any(Project.class));
+    }
+
+    @Test
+    @DisplayName("Replace project rejects a blank name")
+    void replaceProject_BlankName() {
+        assertThatThrownBy(() -> projectService.replaceProject(
+                projectId, new ProjectRequest(" ", "Description"), actorId))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Project name");
+
+        verifyNoInteractions(projectRepository);
+    }
+
+    @Test
+    @DisplayName("Get all projects uses visibility query for scoped users")
+    void getAllProjects_ScopedUser() {
+        var pageable = org.springframework.data.domain.PageRequest.of(0, 5);
+        when(projectRepository.findVisibleToUser(actorId, actorId, "team", pageable))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+
+        var response = projectService.getAllProjects("team", pageable, actorId, actorId, false);
+
+        assertThat(response.getContent()).isEmpty();
+        verify(projectRepository).findVisibleToUser(actorId, actorId, "team", pageable);
+    }
+
+    @Test
+    @DisplayName("Get project by ID hides projects outside the user's scope")
+    void getProjectById_NotVisibleToUser() {
+        when(projectRepository.existsVisibleToUser(projectId, actorId, actorId)).thenReturn(false);
+
+        assertThatThrownBy(() -> projectService.getProjectById(projectId, actorId, actorId, false))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(projectRepository, never()).findById(projectId);
     }
 
     @Test

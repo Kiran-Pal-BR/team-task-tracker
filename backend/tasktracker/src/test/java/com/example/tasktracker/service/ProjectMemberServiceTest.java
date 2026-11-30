@@ -75,6 +75,20 @@ class ProjectMemberServiceTest {
     }
 
     @Test
+    @DisplayName("Adding an existing membership is rejected")
+    void addMember_AlreadyExists() {
+        when(projectRepository.existsById(projectId)).thenReturn(true);
+        when(userRepository.existsById(userId)).thenReturn(true);
+        when(projectMemberRepository.existsById(new ProjectMemberId(projectId, userId))).thenReturn(true);
+
+        assertThatThrownBy(() -> projectMemberService.addMember(request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("already a member");
+
+        verify(projectMemberRepository, never()).save(any(ProjectMember.class));
+    }
+
+    @Test
     @DisplayName("Add member fails when project not found")
     void addMember_ProjectNotFound() {
         when(projectRepository.existsById(projectId)).thenReturn(false);

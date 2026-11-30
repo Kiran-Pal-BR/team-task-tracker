@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
+import java.util.Objects;
 
 @Service
 @Transactional(readOnly = true)
@@ -95,6 +96,18 @@ public class TaskService {
         return tasks.map(taskMapper::toResponse);
     }
 
+    public Page<TaskResponse> getAllTasks(
+            UUID projectId, UUID assignedTo, Status status, String title, Priority priority,
+            Pageable pageable, UUID userId, UUID keycloakId, boolean canViewAll) {
+        if (!canViewAll && assignedTo == null) {
+            return taskRepository.findVisibleToUser(userId, keycloakId, projectId, status, priority, title, pageable)
+                    .map(taskMapper::toResponse);
+        }
+        return taskRepository.findMatchingTasks(canViewAll, userId, keycloakId, projectId, assignedTo,
+                        status, priority, title, pageable)
+                .map(taskMapper::toResponse);
+    }
+
     //Retrieve a task by Id
     public TaskResponse getTaskById(UUID id) {
         if (id == null) {
@@ -102,6 +115,16 @@ public class TaskService {
         }
         Task task = taskRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
+        return taskMapper.toResponse(task);
+    }
+
+    public TaskResponse getTaskById(UUID id, UUID userId, UUID keycloakId, boolean canViewAll) {
+        Task task = taskRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
+        if (!canViewAll && !Objects.equals(userId, task.getAssignedTo())
+                && !Objects.equals(keycloakId, task.getCreatedBy())) {
+            throw new ResourceNotFoundException("Task not found with id: " + id);
+        }
         return taskMapper.toResponse(task);
     }
 

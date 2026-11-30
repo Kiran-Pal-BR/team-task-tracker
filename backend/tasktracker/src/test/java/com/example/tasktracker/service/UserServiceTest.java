@@ -101,6 +101,18 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("Create user fails when Keycloak ID exists")
+    void createUser_KeycloakIdExists() {
+        when(userRepository.findByUsernameIgnoreCase("john_doe")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCase("john@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByKeycloakId("kc-001")).thenReturn(Optional.of(testUser));
+
+        assertThatThrownBy(() -> userService.createUser(createRequest, actorId))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Keycloak ID already exists");
+    }
+
+    @Test
     @DisplayName("Get all users with pagination")
     void getAllUsers_Success() {
         when(userRepository.findAll(any(org.springframework.data.domain.Pageable.class))).thenReturn(org.springframework.data.domain.Page.<com.example.tasktracker.model.entity.User>empty());
@@ -163,8 +175,12 @@ class UserServiceTest {
         UserResponse response = userService.patchUser(userId, patchRequest, actorId);
 
         assertThat(response).isNotNull();
+        assertThat(response.username()).isEqualTo("john_patched");
+        assertThat(response.email()).isEqualTo("john@example.com");
+        assertThat(response.keycloakId()).isEqualTo("kc-001");
         verify(userRepository).save(any(User.class));
     }
+
 
     @Test
     @DisplayName("Delete user successfully")

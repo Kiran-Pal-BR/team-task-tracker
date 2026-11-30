@@ -111,6 +111,18 @@ class TaskServiceTest {
     }
 
     @Test
+    @DisplayName("Create task rejects a blank title before querying references")
+    void createTask_BlankTitle() {
+        TaskCreateRequest request = new TaskCreateRequest(projectId, userId, " ", null, null, null, null);
+
+        assertThatThrownBy(() -> taskService.createTask(request, actorId))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Task title");
+
+        verifyNoInteractions(projectRepository, userRepository, taskRepository);
+    }
+
+    @Test
     @DisplayName("Get all tasks with pagination")
     void getAllTasks_Success() {
         when(taskRepository.findAll(any(org.springframework.data.domain.Pageable.class))).thenReturn(org.springframework.data.domain.Page.<com.example.tasktracker.model.entity.Task>empty());
@@ -168,7 +180,29 @@ class TaskServiceTest {
         TaskResponse response = taskService.patchTask(taskId, patchRequest, actorId);
 
         assertThat(response).isNotNull();
+        assertThat(response.projectId()).isEqualTo(projectId);
+        assertThat(response.assignedTo()).isEqualTo(userId);
+        assertThat(response.description()).isEqualTo("Desc");
+        assertThat(response.title()).isEqualTo("Patched");
+        assertThat(response.status()).isEqualTo(Status.COMPLETED);
+        assertThat(response.priority()).isEqualTo(Priority.HIGH);
         verify(taskRepository).save(any(Task.class));
+    }
+
+    @Test
+    @DisplayName("Get all tasks uses visibility query for scoped users")
+    void getAllTasks_ScopedUser() {
+        var pageable = org.springframework.data.domain.PageRequest.of(0, 5);
+        when(taskRepository.findVisibleToUser(actorId, actorId, projectId, Status.TODO,
+                Priority.HIGH, "Task", pageable))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+
+        var response = taskService.getAllTasks(projectId, null, Status.TODO, "Task", Priority.HIGH,
+                pageable, actorId, actorId, false);
+
+        assertThat(response.getContent()).isEmpty();
+        verify(taskRepository).findVisibleToUser(actorId, actorId, projectId, Status.TODO,
+                Priority.HIGH, "Task", pageable);
     }
 
     @Test
